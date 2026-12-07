@@ -1,14 +1,15 @@
 {
   "name": "ds-component-build",
   "version": "0.1.0",
-  "description": "A Claude Code skill and Storybook review gallery that build a design-system component from its CRD, with the designer in the loop.",
+  "description": "The CRD design-system workflow kit (CRD interview, Figma design, review) plus a Claude Code skill that builds the component from its CRD, drafts Jira tickets and the llm-readable file, and a Storybook review gallery for the designer.",
   "keywords": [
     "claude-code",
     "agent-skill",
     "crd",
     "storybook",
     "design-system",
-    "figma"
+    "figma",
+    "jira"
   ],
   "license": "MIT",
   "author": "LukascKuehne",
@@ -27,15 +28,19 @@
   "files": [
     "bin",
     "skill",
+    "ticket",
+    "kit",
+    "kit.lock.json",
     "gallery",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE.md"
   ],
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test skill/test/*.node.mjs test/*.node.mjs",
+    "test": "node --test skill/test/*.node.mjs ticket/test/*.node.mjs test/*.node.mjs",
     "pack:check": "npm pack --dry-run"
   },
   "peerDependencies": {
@@ -45,5 +50,8 @@
     "@playwright/test": {
       "optional": true
     }
+  },
+  "devDependencies": {
+    "typescript": "5.9"
   }
 }

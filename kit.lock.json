@@ -1,0 +1,31 @@
+{
+  "source": "https://github.com/nobody-wants-this/CRD-DS-workflow-starter",
+  "commit": "13c946d650b756fbb84ff4ae2e8348f49cb210cc",
+  "licence": "MIT, Copyright (c) 2026 Cassie Groos",
+  "note": "Bundled unmodified. kit/ must match these hashes; the kit says its files are installed as is.",
+  "files": {
+    ".claude/CLAUDE.kit.md": "33084515323605267b9b56e5d3c828de7ec29b6eddf0c6cdf74be35c6799e19f",
+    ".claude/design-system.config.md": "cdf3b94f3747bcdaa0d1cb26d9d8968ac1744825e608de86da27d7565e99b844",
+    ".claude/skills/ds-crd-review/SKILL.md": "cdbd0eb1aeeb4af9d5a9e10fc90bb7fb9f095be1ecdc0f6f63e5a2d2fc270202",
+    ".claude/skills/ds-crd-update/SKILL.md": "639a0b496e44b8507f426e8926d6a6e3ee1c14f3dc214c04d0bb8e89c6b65e7b",
+    ".claude/skills/ds-crd-write/SKILL.md": "3839b9be74389b90616280bf4eb8b0262a58a4fd7b7eb4d78b71e4b2de2d8bfd",
+    ".claude/skills/ds-design-component/SKILL.md": "aa7a84fea70e7704419e689fd7eb09b580748ea911f5f96f60dd059a9a35e0ea",
+    ".claude/skills/ds-design-component/documentation-frames.md": "4536620927ae1b2a075ff29555ceb4e4b279d0c3328b23e9493a7ec16f14ee7b",
+    ".claude/skills/ds-setup/SKILL.md": "e1658cf6bdaaa8ff50246b35ee6c45ef8f2838b37df9b7ed6704ac74f533433e",
+    ".claude/skills/ds-simplify-prose/SKILL.md": "0617386e775a17d234f830e2d8e5e36b47c30a6d52affccb08cef48ea8c3593a",
+    ".gitignore": "95922277f45b4d9e6658c5cf7a7b564c1367775ef9ff330bb74dcadb377aff25",
+    "CLAUDE.md": "7629709a087b0b4ce79831397f8d9078e08437bb86574fa6ae2a189b92a92989",
+    "LICENSE": "df3eb905642810cd493b735fb3b81dde0c5cc1463fa3ff70922c58af9668893a",
+    "README.md": "a679c542bec1c12502474df4818625aff8f41dab64e17bd1a9f4996bbcfdd43b",
+    "components/README.md": "07563d097c87273204a4ae5e56f35a87d77668cd569f72389522f2873bbd0a71",
+    "docs/crd/README.md": "903aaeb287901f9444ec14ab5d2d29b4a091956d3376c51e83896d2df7c12150",
+    "docs/crd/crd-how-to.md": "767636f52609b900c5c768ce8806b5eefe231a9d0b889d8bdda6e74cd9369789",
+    "docs/crd/crd-template.md": "43e7388cde95c7393e3866aa396e13436a6775a32921261cb93673cddbc823b8",
+    "docs/design/accessibility.md": "c8a3ab7cf5dc87cae445ae114ee5fb102c1d5afe2b072bf3701b594f41aa1302",
+    "docs/design/component-classification.md": "473aa13036e3e9b3d0fe975c5b689dafd4c2e7e25660f4d4f6c103dade91bc7c",
+    "docs/design/design-foundations.md": "6740030666d793ce5346263ffdca81220942aa50bb8b5b4cc329fb65a5f8cac9",
+    "docs/design/glossary.md": "e45cebf116e9e8b2d88556e2b3ab3ceda69dbb50e42a0a88a3dc7b70c127e2f7",
+    "docs/design/token-conventions.md": "55507bbd49d70b1c2e773153cbea7d7cb551b000bb058213565e26cd81594fbe",
+    "tokens/README.md": "8d10e493290c413b98b0986fe8c6b45dee535c92db509d4ef35e92d4e86f9a8c"
+  }
+}
