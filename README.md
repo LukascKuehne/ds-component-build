@@ -21,6 +21,8 @@ Amending a shipped component starts again at the CRD with `ds-crd-update` (kit).
 
 The designer holds every role and every approval. Skills never act for a role; they ask.
 
+**Keep the CRDs in the repository the components are built in.** The CRD, the code and the journey record (`.journey/{crd-id}/`) then change in one pull request, and the gate reads the CRD the code was built from. Point config § Repo → `component_code_dir` at the component folder; the installer then leaves out the kit's `components/` and `tokens/` READMEs where they do not apply.
+
 The starter kit says "No tracker" and skips `ds-ready-for-dev`. The repository's `CLAUDE.md` turns tickets on and names this package's gate as ready for dev, with the block in [skill/reference/kit-additions.md](skill/reference/kit-additions.md). `doctor` checks for it.
 
 ## Commands Claude runs

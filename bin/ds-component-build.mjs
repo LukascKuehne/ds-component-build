@@ -23,6 +23,13 @@ function filesIn(root, skip = []) {
   return found;
 }
 
+export function configValue(target, key) {
+  const file = join(target, '.claude', 'design-system.config.md');
+  if (!existsSync(file)) return '';
+  const pattern = new RegExp(`\\|\\s*\`${key}\`\\s*\\|\\s*([^|]*)\\|`);
+  return pattern.exec(readFileSync(file, 'utf8'))?.[1]?.trim() ?? '';
+}
+
 // Tooling (skills, gallery) is updated with --force. Scaffold files are the repository's own documents: never overwritten.
 export function plan(target, { skillsDir = '.claude/skills', withTests = false } = {}) {
   const items = [];
@@ -36,8 +43,11 @@ export function plan(target, { skillsDir = '.claude/skills', withTests = false }
     for (const file of filesIn(source, withTests ? [] : ['test'])) add(join(source, file), join(skillsDir, name, file), 'skill');
   }
   const kit = join(packageRoot, 'kit');
-  for (const file of ['.claude/CLAUDE.kit.md', '.claude/design-system.config.md', 'CLAUDE.md', 'components/README.md', 'tokens/README.md']) {
-    add(join(kit, file), file, 'scaffold');
+  for (const file of ['.claude/CLAUDE.kit.md', '.claude/design-system.config.md', 'CLAUDE.md']) add(join(kit, file), file, 'scaffold');
+  // The kit's folder READMEs only belong where the config keeps components and tokens in the kit's folders.
+  for (const [key, folder] of [['component_code_dir', 'components'], ['token_export_dir', 'tokens']]) {
+    const value = configValue(target, key).replace(/`/g, '').replace(/\/$/, '');
+    if (!value || value === '—' || value === folder) add(join(kit, folder, 'README.md'), join(folder, 'README.md'), 'scaffold');
   }
   for (const file of filesIn(join(kit, 'docs'))) add(join(kit, 'docs', file), join('docs', file), 'scaffold');
   add(join(kit, 'LICENSE'), '.claude/CRD-DS-workflow-starter.LICENSE', 'scaffold');
@@ -109,9 +119,7 @@ export function doctor(target, { skillsDir = '.claude/skills' } = {}) {
   check('CLAUDE.md imports the kit rules', claude.includes('@.claude/CLAUDE.kit.md'), 'Add the line @.claude/CLAUDE.kit.md to CLAUDE.md.');
   check('CLAUDE.md carries the kit additions (tickets, ready for dev, build)', claude.includes('## Workflow kit additions'),
     'Add the block in .claude/skills/ds-component-build/reference/kit-additions.md to CLAUDE.md, below the kit import.');
-  const configText = existsSync(join(target, '.claude', 'design-system.config.md')) ? readFileSync(join(target, '.claude', 'design-system.config.md'), 'utf8') : '';
-  const row = (key) => new RegExp(`\\|\\s*\`${key}\`\\s*\\|\\s*([^|]*)\\|`).exec(configText)?.[1]?.trim() ?? '';
-  const set = (key) => row(key) && row(key) !== '—';
+  const set = (key) => configValue(target, key) && configValue(target, key) !== '—';
   check('Config § Sources names the components, tokens and icons packages', set('package_components') && set('package_tokens') && set('package_icons'),
     'Fill package_components, package_tokens and package_icons in .claude/design-system.config.md § Sources.');
   const foundations = existsSync(join(target, 'docs', 'design', 'design-foundations.md')) ? readFileSync(join(target, 'docs', 'design', 'design-foundations.md'), 'utf8') : '';

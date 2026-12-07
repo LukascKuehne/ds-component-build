@@ -143,3 +143,15 @@ test('doctor checks the hand-offs: kit additions in CLAUDE.md, config § Sources
     assert.equal(names.includes('design-foundations.md maps Figma tokens to code (§ Code tokens)'), false);
   } finally { cleanup(dir); }
 });
+
+test('install skips the kit folder READMEs when the config keeps components and tokens elsewhere', () => {
+  const dir = project();
+  try {
+    mkdirSync(join(dir, '.claude'), { recursive: true });
+    writeFileSync(join(dir, '.claude/design-system.config.md'),
+      '| `component_code_dir` | `shared-components/react/` | |\n| `token_export_dir` | — | |\n');
+    install(dir);
+    assert.equal(existsSync(join(dir, 'components/README.md')), false);
+    assert.equal(existsSync(join(dir, 'tokens/README.md')), true);
+  } finally { cleanup(dir); }
+});
