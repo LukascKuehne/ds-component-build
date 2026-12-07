@@ -107,6 +107,16 @@ export function doctor(target, { skillsDir = '.claude/skills' } = {}) {
   check('CRD folder found (docs/crd)', existsSync(join(target, 'docs', 'crd')), 'Run: ds-component-build install');
   const claude = existsSync(join(target, 'CLAUDE.md')) ? readFileSync(join(target, 'CLAUDE.md'), 'utf8') : '';
   check('CLAUDE.md imports the kit rules', claude.includes('@.claude/CLAUDE.kit.md'), 'Add the line @.claude/CLAUDE.kit.md to CLAUDE.md.');
+  check('CLAUDE.md carries the kit additions (tickets, ready for dev, build)', claude.includes('## Workflow kit additions'),
+    'Add the block in .claude/skills/ds-component-build/reference/kit-additions.md to CLAUDE.md, below the kit import.');
+  const configText = existsSync(join(target, '.claude', 'design-system.config.md')) ? readFileSync(join(target, '.claude', 'design-system.config.md'), 'utf8') : '';
+  const row = (key) => new RegExp(`\\|\\s*\`${key}\`\\s*\\|\\s*([^|]*)\\|`).exec(configText)?.[1]?.trim() ?? '';
+  const set = (key) => row(key) && row(key) !== '—';
+  check('Config § Sources names the components, tokens and icons packages', set('package_components') && set('package_tokens') && set('package_icons'),
+    'Fill package_components, package_tokens and package_icons in .claude/design-system.config.md § Sources.');
+  const foundations = existsSync(join(target, 'docs', 'design', 'design-foundations.md')) ? readFileSync(join(target, 'docs', 'design', 'design-foundations.md'), 'utf8') : '';
+  check('design-foundations.md maps Figma tokens to code (§ Code tokens)', /^## Code tokens/m.test(foundations),
+    'Add a § Code tokens table: Figma token path to the code variable. The build reads it instead of rediscovering the mapping.');
   // Building and reviewing in a browser needs the code side; the CRD workflow alone does not.
   check('Storybook (React, Vite) is a dependency', deps['@storybook/react-vite'], 'Needed to build and review components. Install @storybook/react-vite.');
   check('@playwright/test is a dependency', deps['@playwright/test'], 'Needed for comparison screenshots and browser tests.');
@@ -155,6 +165,8 @@ async function main() {
     console.log(`${section('Installed', result.installed)}${section('Updated', result.updated)}${section('Kept', result.kept)}${result.unchanged.length ? `Already up to date: ${result.unchanged.length} files\n` : ''}`);
     if (result.skipped.length) console.log(`The review gallery was not installed: no .storybook/main.* file. Set up Storybook (React, Vite), then run install again.\n`);
     else console.log(`Register the review plugin in ${result.config}:\n\n${configSnippet(resolve(options.target), options.skillsDir)}\n`);
+    const claude = existsSync(join(resolve(options.target), 'CLAUDE.md')) ? readFileSync(join(resolve(options.target), 'CLAUDE.md'), 'utf8') : '';
+    if (!claude.includes('## Workflow kit additions')) console.log('Add the kit additions to CLAUDE.md (tickets, ready for dev, build): see .claude/skills/ds-component-build/reference/kit-additions.md\n');
     console.log('Then run: ds-component-build doctor, and ask Claude to "Set up the workflow kit."');
   } else if (command === 'doctor') {
     const results = doctor(options.target, options);

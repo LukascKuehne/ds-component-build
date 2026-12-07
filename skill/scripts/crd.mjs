@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { artifactFingerprint } from './artifacts.mjs';
 
 // Concern letter -> requirement group. Only ID'd bullets in section 1 are the contract.
 export const groups = {
@@ -75,7 +76,7 @@ export function parseCrd(content) {
 }
 
 // "Ready for dev" is computed, never stored. The design review is the one part only a human can confirm.
-export function gate(crd, { designReviewHeld = false } = {}) {
+export function gate(crd, { designReviewHeld = false, designReviewStale = false } = {}) {
   const blockers = [];
   const { frontMatter } = crd;
   if (String(frontMatter.format) !== '2') blockers.push(`The CRD format is ${frontMatter.format}; this skill reads format 2.`);
@@ -88,7 +89,8 @@ export function gate(crd, { designReviewHeld = false } = {}) {
     blockers.push(`Open question (${question.owner}, by ${question.by}): ${question.question}`);
   }
   if (!crd.statements.length) blockers.push('Section 1 has no numbered statements to build and test.');
-  if (!designReviewHeld) blockers.push('The design review is not confirmed: a designer must check the CRD against the Figma set.');
+  if (designReviewStale) blockers.push('The design review was recorded for an earlier version of sections 1 and 2: a designer must check the CRD against the Figma set again.');
+  else if (!designReviewHeld) blockers.push('The design review is not recorded: a designer must check the CRD against the Figma set (journey action design-review).');
   return { ready: blockers.length === 0, blockers };
 }
 
@@ -133,6 +135,27 @@ export function testCoverage(crd, directories) {
   };
 }
 
+// Reads the design review recorded in a journey and checks it still matches the CRD's contract.
+export function designReviewFrom(journeyDir, crdFile) {
+  const file = join(journeyDir, 'component-journey.json');
+  if (!existsSync(file)) return { held: false, stale: false };
+  const review = JSON.parse(readFileSync(file, 'utf8')).designReview;
+  if (!review) return { held: false, stale: false };
+  const root = resolve(journeyDir, review.artifactRoot ?? '.');
+  if (resolve(root, review.crd) !== resolve(crdFile)) return { held: false, stale: false };
+  const current = artifactFingerprint(root, { crd: review.crd });
+  return current === review.fingerprint ? { held: true, stale: false, by: review.by, when: review.when } : { held: false, stale: true };
+}
+
+// The version bump when implementation completes (crd-how-to § Versioning): a section reaching complete is minor before 1.0;
+// after 1.0 the contract is fixed and dev happening afterwards is a patch. One bump per pull request.
+export function nextVersion(version) {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(version).trim());
+  if (!match) throw new Error(`Unreadable version ${version}`);
+  const [major, minor, patch] = match.slice(1).map(Number);
+  return major >= 1 ? `${major}.${minor}.${patch + 1}` : `${major}.${minor + 1}.0`;
+}
+
 function today() { return new Date().toISOString().slice(0, 10); }
 
 function insertBullet(content, heading, bullet) {
@@ -151,8 +174,18 @@ function insertBullet(content, heading, bullet) {
 }
 
 // Only section 3, `status.implementation` and `last_updated` change. Sections 1 and 2 need a new decision, so they are never written here.
-export function writeBack(content, { statusImplementation, decision, deviation } = {}) {
+export function writeBack(content, { statusImplementation, decision, deviation, built } = {}) {
   let result = content;
+  if (built) {
+    // The component landed: the kit makes active -> built the machine's job, with the implementation complete and one version bump.
+    const { data, end } = frontMatterOf(result);
+    if (data.lifecycle !== 'active') throw new Error(`Only an active CRD can become built; this one is ${data.lifecycle}`);
+    const head = result.slice(0, end)
+      .replace(/^lifecycle:.*$/m, 'lifecycle: built')
+      .replace(/^version:.*$/m, `version: ${nextVersion(data.version)}`);
+    result = head + result.slice(end);
+    statusImplementation = 'complete';
+  }
   if (statusImplementation !== undefined) {
     if (!['not_started', 'in_progress', 'complete'].includes(statusImplementation)) {
       throw new Error('status.implementation must be not_started, in_progress or complete');
@@ -171,6 +204,42 @@ export function writeBack(content, { statusImplementation, decision, deviation }
   return result;
 }
 
+const kebab = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+// Proposes the review variants from section 2's Properties table, so the variants follow the design instead of being retyped.
+// The agent adds the Figma node link of each frame, the story IDs and the statements each variant demonstrates.
+export function proposeVariants(crd, { storyPrefix } = {}) {
+  const table = /## Properties in Figma([\s\S]*?)(?=\n## |\n---|$)/.exec(crd.sections['2'] ?? '')?.[1] ?? '';
+  const rows = table.split('\n').filter((line) => line.trim().startsWith('|'))
+    .map((line) => line.trim().replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim()))
+    .filter((cells) => cells.length >= 5 && cells[0] !== 'Property' && !/^-+$/.test(cells[0].replace(/[:\s]/g, '')));
+  const props = rows.map(([property, type, fallback, options, description]) => ({
+    property, type, default: fallback, description,
+    values: options.split(',').map((value) => value.trim()).filter(Boolean),
+  }));
+  const name = crd.frontMatter.name ?? 'Component';
+  const story = (id) => (storyPrefix ? `${storyPrefix}--${id}` : null);
+  const variants = [];
+  const reference = crd.frontMatter.figma || null;
+  const isState = (prop) => /^state$/i.test(prop.property);
+  const inCode = (prop) => /\bin code\b|breakpoint/i.test(prop.description);
+  const axes = props.filter((prop) => /variant/i.test(prop.type) && prop.values.length > 1);
+  for (const axis of axes.filter((prop) => !isState(prop) && !inCode(prop))) {
+    for (const value of axis.values) variants.push({ id: kebab(value), title: `${name}: ${axis.property} ${value}`, storyId: story(kebab(value)), reference, from: `${axis.property} = ${value}` });
+  }
+  const state = axes.find(isState);
+  if (state) variants.push({ id: 'states', title: `Every state next to its Figma frame`, storyId: story('states'), reference, from: `${state.property}: ${state.values.join(', ')}` });
+  const content = props.filter((prop) => !/variant/i.test(prop.type));
+  if (content.length) variants.push({ id: 'content', title: 'Content options', storyId: story('content'), reference, from: content.map((prop) => prop.property).join(', ') });
+  for (const axis of axes.filter(inCode)) {
+    for (const value of axis.values) {
+      // Chosen in code, not by the consumer: the frame may not exist. Check the Figma set; without a frame, review it against the CRD.
+      variants.push({ id: kebab(value), title: `${name}: ${value}`, storyId: story(kebab(value)), reference, from: `${axis.property} = ${value} (chosen in code)`, checkFrame: true });
+    }
+  }
+  return variants;
+}
+
 function option(args, name) {
   const index = args.indexOf(name);
   return index === -1 ? undefined : args[index + 1];
@@ -178,12 +247,14 @@ function option(args, name) {
 
 function main(argv) {
   const [command, crdFile, ...rest] = argv;
-  if (!['gate', 'extract', 'write-back', 'tests'].includes(command) || !crdFile) {
+  if (!['gate', 'extract', 'write-back', 'tests', 'variants'].includes(command) || !crdFile) {
     console.log(`Usage:
-  crd.mjs gate <crd> [--design-review-held]       Is the CRD ready for dev? Exits 1 with the blockers when not.
+  crd.mjs gate <crd> [--journey <dir>]            Is the CRD ready for dev? Reads the design review from the journey. Exits 1 with the blockers when not.
+  crd.mjs variants <crd> [--story-prefix <id>]    Propose the review variants from section 2's Properties table.
   crd.mjs extract <crd> [--root <dir>]            Print the requirements, scenarios and levels for the journey's specify action.
   crd.mjs tests <crd> [--dir <dir>]...            Which statement IDs are cited by a test name? Repeat --dir for unit and browser tests (default: components)
-  crd.mjs write-back <crd> [--status-implementation <value>] [--decision <text>] [--deviation <text>]`);
+  crd.mjs write-back <crd> [--status-implementation <value>] [--decision <text>] [--deviation <text>] [--built]
+          --built: lifecycle active to built, implementation complete, one version bump. Only when the component lands.`);
     process.exitCode = 1;
     return;
   }
@@ -191,9 +262,13 @@ function main(argv) {
   const content = readFileSync(path, 'utf8');
   const crd = parseCrd(content);
   if (command === 'gate') {
-    const result = gate(crd, { designReviewHeld: rest.includes('--design-review-held') });
+    const journey = option(rest, '--journey');
+    const review = journey ? designReviewFrom(resolve(journey), path) : { held: false, stale: false };
+    const result = { ...gate(crd, { designReviewHeld: review.held, designReviewStale: review.stale }), ...(review.held ? { designReview: { by: review.by, when: review.when } } : {}) };
     console.log(JSON.stringify(result, null, 2));
     process.exitCode = result.ready ? 0 : 1;
+  } else if (command === 'variants') {
+    console.log(JSON.stringify(proposeVariants(crd, { storyPrefix: option(rest, '--story-prefix') }), null, 2));
   } else if (command === 'extract') {
     const root = resolve(option(rest, '--root') ?? process.cwd());
     console.log(JSON.stringify(specifyPayload(crd, relative(root, path)), null, 2));
@@ -207,6 +282,7 @@ function main(argv) {
       statusImplementation: option(rest, '--status-implementation'),
       decision: option(rest, '--decision'),
       deviation: option(rest, '--deviation'),
+      built: rest.includes('--built'),
     });
     if (updated === content) console.log('Nothing to change.');
     else { writeFileSync(path, updated); console.log(`Updated ${path}`); }

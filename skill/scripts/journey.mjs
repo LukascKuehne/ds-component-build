@@ -299,6 +299,22 @@ function main() {
   if (state.failure && !['status', 'authorize-recovery', 'decision', 'roles', 'effort'].includes(action)) {
     throw new Error('A failed check requires designer authorization before continuing');
   }
+  // Ready for dev: the one part of the gate only a person can confirm. Bound to the CRD's contract (sections 1 and 2).
+  if (action === 'design-review') {
+    if (data?.held !== true) throw new Error('Record a design review only after a designer has held it: held must be true');
+    const crd = text(data.crd, 'CRD path');
+    const artifactRoot = data.artifactRoot === undefined ? '.' : text(data.artifactRoot, 'Artifact root');
+    const fingerprint = artifactFingerprint(resolve(change, artifactRoot), { crd });
+    if (!fingerprint) throw new Error('The CRD file must exist');
+    state.designReview = {
+      by: text(data.by, 'Designer'), when: data.when === undefined ? new Date().toISOString() : text(data.when, 'Review time'),
+      crd, artifactRoot, fingerprint, ...(data.note === undefined ? {} : { note: text(data.note, 'Note') }),
+    };
+    recordHistory(state, 'design-review', state.designReview);
+    writeFileSync(file, `${JSON.stringify(state, null, 2)}\n`);
+    console.log(JSON.stringify(status(state, change)));
+    return;
+  }
   if (action === 'roles') {
     state.roles = rolesFrom(data);
     recordHistory(state, 'roles', { ...state.roles, when: new Date().toISOString() });

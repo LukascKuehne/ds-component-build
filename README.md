@@ -4,26 +4,41 @@ The whole path from a component idea to a reviewed component, for Claude Code: t
 
 ## The journey
 
-| Step | Who does it | Skill |
+Eight steps, one owner each. Every step hands the next one something it can check.
+
+| Step | Owner | Hands over |
 | --- | --- | --- |
-| Check the repository, the config and the Figma files | Claude | `ds-setup` (kit), then step 0 of `ds-component-build` |
-| Give a first draft of the component in Figma | Designer | `ds-design-component` (kit) takes a concept |
-| Interview until everything is clear; write the CRD | Claude and designer | `ds-crd-write` (kit); `ds-crd-review` for a second opinion |
-| Design the component and its documentation in Figma | Claude and designer | `ds-design-component` (kit) |
-| Draft the Jira tickets | Claude, designer confirms | `ds-ticket` |
-| Build the component (tsx, css), stories and tests from the CRD and `COMPONENTS.md` | Claude | `ds-component-build` |
-| Write the llm-readable file | Claude, designer reviews | `ds-component-build` (`llm.mjs`) |
-| Load the review gallery with the test scenarios | Claude | `ds-component-build` |
-| Test and compare against Figma; feedback loops | Designer | the gallery |
-| Mark the component ready | Designer, Claude prepares | `ds-component-build` step 6, `ds-ticket` |
-| Amend a shipped component | Claude and designer | `ds-crd-update` (kit) |
+| Setup | `ds-setup` (kit), then § 0 of `ds-component-build` | The config, with § Sources, § Tracker and the code token table |
+| Raise the tickets | `ds-ticket`, when work starts | The container and its work items, linked to the Figma concept |
+| Sketch and interview | Designer, `ds-crd-write` (kit) | A CRD with its requirements complete |
+| Design | `ds-design-component` (kit) | The Figma set; `design_specs` complete |
+| Ready for dev | `ds-component-build` § 1 | The design review recorded, the gate passed, the review variants proposed; tickets at `ready_for_dev` |
+| Build | `ds-component-build` § 2 to 4 | Code, stories, tests and the llm-readable file, following the repository's `COMPONENTS.md`; the candidate and its evidence |
+| Review | Designer, in the gallery | A verdict per variant and one approval for the exact build. A code fix goes back to Build; a wrong rule goes back to the CRD (`ds-crd-update`) and Ready for dev |
+| Built | `ds-component-build` § 6, with `ds-ticket` | `lifecycle: built`, one version bump, tickets moved forward, one commit or pull request |
+
+Amending a shipped component starts again at the CRD with `ds-crd-update` (kit).
 
 The designer holds every role and every approval. Skills never act for a role; they ask.
+
+The starter kit says "No tracker" and skips `ds-ready-for-dev`. The repository's `CLAUDE.md` turns tickets on and names this package's gate as ready for dev, with the block in [skill/reference/kit-additions.md](skill/reference/kit-additions.md). `doctor` checks for it.
+
+## Commands Claude runs
+
+| Command | When |
+| --- | --- |
+| `tickets.mjs plan --name "{Name}" --figma <link>` | Raise the tickets before a CRD exists |
+| `tickets.mjs stages <crd> [--ready-for-dev] [--building] [--released]` | At each hand-off: where each item should be |
+| `journey.mjs design-review` | The designer says the CRD and the Figma set agree |
+| `crd.mjs gate <crd> --journey .journey/{id}` | Ready for dev; stale when CRD sections 1–2 change after the design review |
+| `crd.mjs variants <crd>` | Propose the review variants from the Properties table |
+| `llm.mjs draft` / `llm.mjs check` | The llm-readable file |
+| `crd.mjs write-back <crd> --built` | Built: lifecycle, implementation status and the version bump |
 
 ## What is in the package
 
 - `kit/`: the starter kit's skills, rules, config template and CRD and design documents, **unmodified**, pinned to a commit (see [NOTICE.md](NOTICE.md)). A test fails if any file differs from `kit.lock.json`.
-- `skill/`: `ds-component-build`: environment check, gate, handover, specification, build, review, ready. Helpers: `crd.mjs` (gate, extract, coverage, write-back), `llm.mjs` (the llm-readable file), `journey.mjs` (approvals and evidence), `preview.mjs` (the gallery).
+- `skill/`: `ds-component-build`: environment check, ready for dev, handover, specification, build, review, built. Helpers: `crd.mjs` (gate, variants, extract, coverage, write-back), `llm.mjs` (the llm-readable file), `journey.mjs` (approvals and evidence), `preview.mjs` (the gallery).
 - `ticket/`: `ds-ticket`: raises, finds, links and moves the tickets for a component, following config § Tracker. The Jira adapter uses the Atlassian MCP server.
 - `gallery/`: the Storybook review gallery.
 - `research/`: the sources behind the Jira adapter and the llm-readable file.
@@ -63,7 +78,7 @@ viteFinal: async (config) => {
 
 ## Tickets (Jira)
 
-`ds-ticket` follows config § Tracker. `node .claude/skills/ds-ticket/scripts/tickets.mjs plan docs/crd/{Name}_CRD.md` prints the container and work items to create, with the Figma and CRD links; it calls no tracker. Claude shows the plan, waits for a yes, then creates the items through the Atlassian MCP server:
+`ds-ticket` follows config § Tracker. `node .claude/skills/ds-ticket/scripts/tickets.mjs plan docs/crd/{Name}_CRD.md` prints the container and work items to create, with the Figma and CRD links (before the CRD exists, use `plan --name "{Name}" --figma <link>`); it calls no tracker. Claude shows the plan, waits for a yes, then creates the items through the Atlassian MCP server:
 
 ```sh
 claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp
@@ -93,7 +108,7 @@ This adds a fixture story to your Storybook; remove `.storybook/review/fixtures/
 ## Limits
 
 - The Jira adapter is untested against a live Jira (see above).
-- The kit's other skills are used as they are. The full kit's `ds-ready-for-dev`, `ds-helper`, `ds-token-variables`, `ds-design-journey`, `ds-crd-read` and `ds-publish` are not part of the starter and are not included.
+- The kit's other skills are used as they are and do not call `ds-ticket`: Claude offers each ticket move when a step finishes. The full kit's `ds-ready-for-dev` (replaced by this package's gate), `ds-helper`, `ds-token-variables`, `ds-design-journey`, `ds-crd-read` and `ds-publish` are not part of the starter and are not included.
 - The Figma embed needs the designer signed in to Figma; "Open the frame in Figma" is always shown.
 - Zoom simulation changes the story's CSS viewport (width ÷ zoom); it does not change pixel density, so the gallery also asks for a real browser-zoom check.
 - The icon gate and git-based checks assume pnpm and a git repository.

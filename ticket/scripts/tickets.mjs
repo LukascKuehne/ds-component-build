@@ -26,21 +26,24 @@ function statements(crd) {
 const plain = (cell) => (cell ?? '').replace(/`/g, '');
 const fill = (template, values) => plain(template).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? `{${name}}`);
 
-export function planTickets({ crd, crdPath, config, kind = 'component', amendment }) {
+// Tickets are raised when work starts (config § Tracker spin-up), usually before the CRD exists: pass `name` and `figma` then.
+export function planTickets({ crd = '', crdPath, config, kind = 'component', amendment, name: givenName, figma: givenFigma }) {
   const tracker = (key) => configValue(config, 'Tracker', key);
   const spinUp = config['Tracker spin-up']?.[kind];
   if (!spinUp) throw new Error(`config § Tracker spin-up has no "${kind}" row`);
   const front = frontMatter(crd);
-  const name = front.name;
-  if (!name) throw new Error('The CRD front matter has no name');
+  const name = front.name ?? givenName;
+  if (!name) throw new Error('Give the component name (--name), or a CRD with a name');
+  const figma = front.figma ?? givenFigma;
   if (kind === 'amendment' && (!amendment?.n || !amendment?.summary)) throw new Error('An amendment needs --amendment <n> and --summary <text>');
   const values = { Name: name, n: amendment?.n, summary: amendment?.summary };
 
   const repoUrl = configValue(config, 'Repo', 'url');
   const branch = configValue(config, 'Repo', 'default_branch') ?? 'main';
-  const crdUrl = repoUrl ? `${repoUrl.replace(/\/$/, '')}/blob/${branch}/${crdPath}` : null;
+  // Before the CRD exists there is nothing to link; rewrite the descriptions once it is committed.
+  const crdUrl = repoUrl && crd && crdPath ? `${repoUrl.replace(/\/$/, '')}/blob/${branch}/${crdPath}` : null;
   const links = [
-    ...(front.figma ? [{ title: `${name} in Figma`, url: front.figma }] : []),
+    ...(figma ? [{ title: `${name} in Figma`, url: figma }] : []),
     ...(crdUrl ? [{ title: `${name} CRD`, url: crdUrl }] : []),
   ];
   const { total } = statements(crd);
@@ -49,7 +52,7 @@ export function planTickets({ crd, crdPath, config, kind = 'component', amendmen
 
   const itemText = (title) => {
     const lines = [`Part of ${fill(spinUp[0], values)}.`];
-    if (/Develop/i.test(title)) lines.push(`Build the component from its CRD: ${total} numbered statements, each proved by a test that names its ID, then reviewed by the designer in the Storybook gallery.`);
+    if (/Develop/i.test(title)) lines.push(total ? `Build the component from its CRD: ${total} numbered statements, each proved by a test that names its ID, then reviewed by the designer in the Storybook gallery.` : 'Build the component from its CRD once it is ready for dev; each numbered statement is proved by a test that names its ID, then reviewed by the designer in the Storybook gallery.');
     if (/Write|Fold/i.test(title)) lines.push('Written with the CRD workflow (ds-crd-write); the designer decides every open question.');
     if (/Design/i.test(title)) lines.push('Designed in Figma from the CRD (ds-design-component).');
     for (const link of links) lines.push(`${link.title}: ${link.url}`);
@@ -84,6 +87,39 @@ export function planTickets({ crd, crdPath, config, kind = 'component', amendmen
   };
 }
 
+// The stage each item should be in, from the work itself. `readyForDev` and `building` come from ds-component-build
+// (its gate and its journey status). PR stages (in_review, verify on merge) follow the PR. Never `done`: that is the human's.
+const order = ['new', 'ready_for_dev', 'in_progress', 'in_review', 'verify'];
+export function expectedStages({ crd = '', readyForDev = false, building = false, released = false }) {
+  const front = frontMatter(crd);
+  const status = {};
+  for (const line of (/^---\n([\s\S]*?)\n---/.exec(crd)?.[1] ?? '').split('\n')) {
+    const nested = /^\s+(\w+):\s*(\S+)/.exec(line);
+    if (nested) status[nested[1]] = nested[2];
+  }
+  const fromSection = (value) => (value === 'complete' ? 'verify' : value === 'in_progress' ? 'in_progress' : 'new');
+  const built = front.lifecycle === 'built' || released;
+  const develop = built ? 'verify' : building || status.implementation === 'in_progress' ? 'in_progress' : readyForDev ? 'ready_for_dev' : 'new';
+  const write = crd ? (status.requirements === 'complete' ? 'verify' : 'in_progress') : 'new';
+  const design = fromSection(status.design_specs);
+  // The container follows the hand-off to dev (config § Tracker stages: ready_for_dev is "the container and the develop item").
+  return {
+    container: built ? 'verify' : develop === 'in_progress' ? 'in_progress' : readyForDev ? 'ready_for_dev' : 'new',
+    write, design, develop,
+  };
+}
+
+// Which tracker moves to propose: only forward, never out of blocked, done or removed.
+export function proposeMoves(current, expected) {
+  const moves = [];
+  for (const [item, target] of Object.entries(expected)) {
+    const now = current[item];
+    if (!now || ['blocked', 'done', 'removed'].includes(now)) continue;
+    if (order.indexOf(target) > order.indexOf(now)) moves.push({ item, from: now, to: target });
+  }
+  return moves;
+}
+
 export function renderPlan(plan) {
   const lines = [`Tracker: ${plan.tracker ?? '(not set)'} · board: ${plan.board ?? '(not set)'} · new items go to: ${plan.newItemsGoTo ?? '(not set)'}`, '', `Container: ${plan.container.summary}`];
   plan.items.forEach((item, index) => lines.push(`  ${index + 1}. ${item.summary}${item.note ? `  (${item.note})` : ''}`));
@@ -98,19 +134,32 @@ function option(args, name) {
 }
 
 function main(argv) {
-  const [command, crdFile, ...rest] = argv;
-  if (command !== 'plan' || !crdFile) {
-    console.log(`Usage: tickets.mjs plan <crd> [--config <file>] [--kind component|amendment] [--amendment <n> --summary <text>] [--json]
-Prints the tickets to create for one component, from the CRD and config § Tracker. It calls no tracker.`);
+  const [command, ...args] = argv;
+  const crdFile = args[0] && !args[0].startsWith('--') ? args[0] : null;
+  const rest = crdFile ? args.slice(1) : args;
+  if (!['plan', 'stages'].includes(command) || (command === 'stages' && !crdFile)) {
+    console.log(`Usage:
+  tickets.mjs plan [<crd>] [--name <component> --figma <link>] [--config <file>] [--kind component|amendment] [--amendment <n> --summary <text>] [--json]
+      The tickets to raise when work starts, from config § Tracker. Before the CRD exists, give --name (and --figma).
+  tickets.mjs stages <crd> [--ready-for-dev] [--building] [--released]
+      The stage each item should be in now. Compare with the tracker and propose only forward moves.
+Neither command calls a tracker.`);
     process.exitCode = command ? 1 : 0;
     return;
   }
-  const crdPath = resolve(crdFile);
+  if (command === 'stages') {
+    const crd = readFileSync(resolve(crdFile), 'utf8');
+    console.log(JSON.stringify(expectedStages({ crd, readyForDev: rest.includes('--ready-for-dev'), building: rest.includes('--building'), released: rest.includes('--released') }), null, 2));
+    return;
+  }
+  const crdPath = crdFile ? resolve(crdFile) : null;
   const configFile = resolve(option(rest, '--config') ?? '.claude/design-system.config.md');
   const plan = planTickets({
-    crd: readFileSync(crdPath, 'utf8'),
+    crd: crdPath ? readFileSync(crdPath, 'utf8') : '',
+    name: option(rest, '--name'),
+    figma: option(rest, '--figma'),
     // The CRD link is relative to the repository root, which holds the .claude folder with the config.
-    crdPath: relative(dirname(dirname(configFile)), crdPath),
+    crdPath: crdPath ? relative(dirname(dirname(configFile)), crdPath) : null,
     config: readConfig(readFileSync(configFile, 'utf8')),
     kind: option(rest, '--kind') ?? 'component',
     amendment: option(rest, '--amendment') ? { n: option(rest, '--amendment'), summary: option(rest, '--summary') } : undefined,

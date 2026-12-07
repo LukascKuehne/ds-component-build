@@ -117,3 +117,29 @@ test('doctor reports what is missing until the Storybook plugin is registered', 
     assert.equal(after.includes('Skill ds-crd-write installed'), false);
   } finally { cleanup(dir); }
 });
+
+test('doctor checks the hand-offs: kit additions in CLAUDE.md, config § Sources and the code token table', () => {
+  const dir = project();
+  try {
+    install(dir);
+    const failing = () => doctor(dir).filter((item) => !item.ok).map((item) => item.name);
+    let names = failing();
+    assert.ok(names.includes('CLAUDE.md carries the kit additions (tickets, ready for dev, build)'));
+    assert.ok(names.includes('Config § Sources names the components, tokens and icons packages'));
+    assert.ok(names.includes('design-foundations.md maps Figma tokens to code (§ Code tokens)'));
+
+    const claude = readFileSync(join(dir, 'CLAUDE.md'), 'utf8');
+    writeFileSync(join(dir, 'CLAUDE.md'), `${claude}\n## Workflow kit additions (ds-component-build)\n`);
+    const configPath = join(dir, '.claude/design-system.config.md');
+    writeFileSync(configPath, readFileSync(configPath, 'utf8')
+      .replace(/\| `package_components` \| — \|/, '| `package_components` | @acme/ui |')
+      .replace(/\| `package_tokens` \| — \|/, '| `package_tokens` | @acme/tokens |')
+      .replace(/\| `package_icons` \| — \|/, '| `package_icons` | @acme/icons |'));
+    const foundations = join(dir, 'docs/design/design-foundations.md');
+    writeFileSync(foundations, `${readFileSync(foundations, 'utf8')}\n## Code tokens\n`);
+    names = failing();
+    assert.equal(names.includes('CLAUDE.md carries the kit additions (tickets, ready for dev, build)'), false);
+    assert.equal(names.includes('Config § Sources names the components, tokens and icons packages'), false);
+    assert.equal(names.includes('design-foundations.md maps Figma tokens to code (§ Code tokens)'), false);
+  } finally { cleanup(dir); }
+});

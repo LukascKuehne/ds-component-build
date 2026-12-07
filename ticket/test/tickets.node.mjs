@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { configValue, readConfig } from '../scripts/config.mjs';
-import { planTickets, renderPlan } from '../scripts/tickets.mjs';
+import { expectedStages, planTickets, proposeMoves, renderPlan } from '../scripts/tickets.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -71,4 +71,27 @@ test('the command line prints the plan for a CRD and exits 1 without arguments',
   assert.equal(run.status, 0, run.stderr);
   assert.equal(JSON.parse(run.stdout).items.length, 3);
   assert.equal(spawnSync(process.execPath, [script, 'plan'], { encoding: 'utf8' }).status, 1);
+});
+
+test('tickets can be planned when work starts, before the CRD exists', () => {
+  const plan = planTickets({ config: readConfig(jiraConfig), name: 'Filter Chip', figma: 'https://www.figma.com/design/x/y?node-id=1-2' });
+  assert.equal(plan.container.summary, 'Component: Filter Chip');
+  assert.equal(plan.items.length, 3);
+  assert.deepEqual(plan.links.map((link) => link.title), ['Filter Chip in Figma']);
+  assert.match(plan.items[2].description, /once it is ready for dev/);
+  assert.throws(() => planTickets({ config: readConfig(jiraConfig) }), /--name/);
+});
+
+test('expected stages follow the work, and only forward moves are proposed', () => {
+  assert.deepEqual(expectedStages({}), { container: 'new', write: 'new', design: 'new', develop: 'new' });
+  const interviewing = crd.replace('requirements: complete', 'requirements: in_progress').replace('design_specs: complete', 'design_specs: not_started');
+  assert.deepEqual(expectedStages({ crd: interviewing }), { container: 'new', write: 'in_progress', design: 'new', develop: 'new' });
+  assert.equal(expectedStages({ crd }).develop, 'new', 'designed but not ready for dev: the open questions block it');
+  assert.deepEqual(expectedStages({ crd, readyForDev: true }), { container: 'ready_for_dev', write: 'verify', design: 'verify', develop: 'ready_for_dev' });
+  assert.deepEqual(expectedStages({ crd, readyForDev: true, building: true }), { container: 'in_progress', write: 'verify', design: 'verify', develop: 'in_progress' });
+  assert.deepEqual(expectedStages({ crd: crd.replace('lifecycle: active', 'lifecycle: built') }), { container: 'verify', write: 'verify', design: 'verify', develop: 'verify' });
+
+  const moves = proposeMoves({ container: 'ready_for_dev', write: 'done', design: 'in_review', develop: 'blocked' }, { container: 'in_progress', write: 'verify', design: 'verify', develop: 'ready_for_dev' });
+  assert.deepEqual(moves, [{ item: 'container', from: 'ready_for_dev', to: 'in_progress' }, { item: 'design', from: 'in_review', to: 'verify' }]);
+  assert.deepEqual(proposeMoves({ develop: 'in_progress' }, { develop: 'ready_for_dev' }), [], 'never backwards');
 });

@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { gate, parseCrd, specifyPayload, testCoverage, writeBack } from '../scripts/crd.mjs';
+import { gate, nextVersion, parseCrd, proposeVariants, specifyPayload, testCoverage, writeBack } from '../scripts/crd.mjs';
 
 const fixture = fileURLToPath(new URL('./fixtures/Filter_Chip_CRD.md', import.meta.url));
 const cli = fileURLToPath(new URL('../scripts/crd.mjs', import.meta.url));
+const journeyCli = fileURLToPath(new URL('../scripts/journey.mjs', import.meta.url));
 const source = readFileSync(fixture, 'utf8');
 const ready = source
   .replace(/\| The MDS focus.*\n/, '| The MDS focus colour fails. | MDS owners | Before build | deferred: MDS decides after launch |\n')
@@ -89,16 +90,57 @@ test('write-back changes only section 3, status.implementation and last_updated'
   assert.throws(() => writeBack(source, { statusImplementation: 'done' }), /not_started, in_progress or complete/);
 });
 
-test('the CLI exits 1 with blockers until the CRD is ready', (t) => {
+test('the gate reads the design review from the journey, and a change to sections 1 or 2 makes it stale', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'crd-cli-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const file = join(dir, 'Filter_Chip_CRD.md');
-  copyFileSync(fixture, file);
-  const blocked = spawnSync(process.execPath, [cli, 'gate', file, '--design-review-held'], { encoding: 'utf8' });
-  assert.equal(blocked.status, 1);
-  assert.match(blocked.stdout, /Open question/);
+  const file = join(dir, 'docs', 'crd', 'Filter_Chip_CRD.md');
+  const change = join(dir, '.journey', 'filter-chip');
+  mkdirSync(dirname(file), { recursive: true });
+  mkdirSync(change, { recursive: true });
   writeFileSync(file, ready);
-  assert.equal(execFileSync(process.execPath, [cli, 'gate', file, '--design-review-held'], { encoding: 'utf8' }).includes('"ready": true'), true);
+  const gateRun = () => spawnSync(process.execPath, [cli, 'gate', file, '--journey', change], { encoding: 'utf8' });
+
+  let result = gateRun();
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /design review is not recorded/);
+
+  const journey = (action, data) => spawnSync(process.execPath, [journeyCli, action, '--change', change, '--data', JSON.stringify(data)], { encoding: 'utf8' });
+  assert.equal(journey('start', { figma: 'https://www.figma.com/design/x/y?node-id=1-2', need: 'Filter Chip', intent: 'create' }).status, 0);
+  assert.notEqual(journey('design-review', { by: 'Lukas', crd: 'docs/crd/Filter_Chip_CRD.md', artifactRoot: '../..' }).status, 0, 'held must be stated');
+  assert.equal(journey('design-review', { by: 'Lukas', held: true, crd: 'docs/crd/Filter_Chip_CRD.md', artifactRoot: '../..' }).status, 0);
+
+  result = gateRun();
+  assert.equal(result.status, 0, result.stdout);
+  assert.equal(JSON.parse(result.stdout).designReview.by, 'Lukas');
+
+  writeFileSync(file, writeBack(ready, { decision: 'A build note in section 3.' }));
+  assert.equal(gateRun().status, 0, 'section 3 notes do not touch the review');
+
+  writeFileSync(file, ready.replace('* F2:', '* F2: Changed.'));
+  result = gateRun();
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /earlier version of sections 1 and 2/);
+
+  writeFileSync(file, source);
+  assert.match(gateRun().stdout, /Open question/);
   mkdirSync(join(dir, 'components'));
   assert.equal(spawnSync(process.execPath, [cli, 'tests', file, '--dir', join(dir, 'components')]).status, 1);
+});
+
+test('built sets lifecycle, completes the implementation and bumps the version once', () => {
+  assert.equal(nextVersion('0.4.0'), '0.5.0');
+  assert.equal(nextVersion('1.2.3'), '1.2.4');
+  const after = parseCrd(writeBack(source, { built: true }));
+  assert.equal(after.frontMatter.lifecycle, 'built');
+  assert.equal(after.frontMatter.version, '0.5.0');
+  assert.equal(after.frontMatter.status.implementation, 'complete');
+  assert.throws(() => writeBack(source.replace('lifecycle: active', 'lifecycle: backlog'), { built: true }), /Only an active CRD/);
+});
+
+test('variants are proposed from the Properties table; layouts chosen in code are flagged for a frame check', () => {
+  const variants = proposeVariants(parseCrd(source), { storyPrefix: 'inputs-actions-filterchip' });
+  assert.deepEqual(variants.map((variant) => variant.id), ['menu', 'toggle', 'states', 'content', 'popover', 'bottom-sheet']);
+  assert.equal(variants[0].storyId, 'inputs-actions-filterchip--menu');
+  assert.match(variants[0].reference, /node-id=33005-4017/);
+  assert.deepEqual(variants.filter((variant) => variant.checkFrame).map((variant) => variant.id), ['popover', 'bottom-sheet']);
 });
