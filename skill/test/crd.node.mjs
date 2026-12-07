@@ -59,9 +59,13 @@ test('test coverage matches statement IDs in test names, not substrings', (t) =>
     test.skip('S1 default', () => {});
     test('F11 and F12 share a case', () => {});
   `);
-  const result = testCoverage(parseCrd(source), dir);
+  const browser = join(dir, 'browser');
+  mkdirSync(browser);
+  writeFileSync(join(browser, 'chip.spec.ts'), "test('F2 toggles on Space', () => {}); test('A8 focuses the first option', () => {});");
+  const result = testCoverage(parseCrd(source), [dir, browser]);
   assert.deepEqual(['F1', 'F10', 'S1', 'F11', 'F12'].filter((id) => !result.covered.includes(id)), []);
-  assert.equal(result.covered.includes('F2'), false);
+  assert.equal(result.covered.includes('F2'), true);
+  assert.equal(result.covered.includes('A8'), true);
   assert.equal(result.covered.includes('F13'), false);
   assert.deepEqual(result.review, ['S8']);
 });

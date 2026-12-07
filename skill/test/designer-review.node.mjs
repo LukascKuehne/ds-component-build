@@ -241,3 +241,11 @@ test('variants can carry designer task instructions that name registered scenari
   const stored = JSON.parse(readFileSync(join(change, 'component-journey.json'), 'utf8')).specification.variants[0];
   assert.deepEqual([stored.task, stored.steps, stored.scenarios], [variant.task, variant.steps, variant.scenarios]);
 });
+
+test('review status lists the scenarios approved at the human level', (t) => {
+  const { change, artifacts } = fixture(t);
+  command(change, 'specify', { artifacts, requirements: [{ id: 'states', scenarios: ['S1', 'S8'] }], questions: [], conflicts: [],
+    scenarioLevels: { 'states/S1': 'browser', 'states/S8': 'human' },
+    variants: [{ id: 'one', title: 'One', storyId: 'one--story', referenceException: 'specification-only', rationale: 'Specified without a frame.' }] });
+  assert.deepEqual(command(change, 'review-status').output.humanScenarios, ['states/S8']);
+});

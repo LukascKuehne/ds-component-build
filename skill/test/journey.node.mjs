@@ -842,3 +842,24 @@ test('a CRD outside the journey folder is the approved artifact and its edits re
   });
   assert.match(missing.stderr, /CRD file must exist/);
 });
+
+test('a CRD approval covers sections 1 and 2 only, so build notes in section 3 do not invalidate it', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'ds-component-build-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const change = join(root, '.journey', 'menu');
+  mkdirSync(change, { recursive: true });
+  const crd = (requirements, notes) => `---\nstatus:\n  implementation: ${notes ? 'in_progress' : 'not_started'}\n---\n\n# 1 · Requirements\n\n${requirements}\n\n# 2 · Design specifications\n\nTable\n\n# 3 · Implementation\n\n${notes}\n\n# 4 · Documentation guidance\n`;
+  writeFileSync(join(root, 'Menu_CRD.md'), crd('* F1: opens', ''));
+  command(change, 'start', { figma: 'figma://menu', need: 'Menu', intent: 'create' });
+  command(change, 'handover', { connected: true, observed: 'Design', missingRequired: [], missingOptional: [], overlap: 'none' });
+  assert.equal(command(change, 'specify', {
+    artifacts: { crd: 'Menu_CRD.md' }, artifactRoot: '../..', requirements: [{ id: 'functional', scenarios: ['F1'] }], questions: [], conflicts: [],
+  }).status, 0);
+  assert.equal(command(change, 'approve-spec', { by: 'Designer', what: 'CRD', when: '2026-12-07', designApproved: true, requirementsApproved: true }).status, 0);
+  const current = () => command(change, 'status').output.approvals.specification.current;
+  assert.equal(current(), true);
+  writeFileSync(join(root, 'Menu_CRD.md'), crd('* F1: opens', '* 2026-12-07: Used a portal.'));
+  assert.equal(current(), true);
+  writeFileSync(join(root, 'Menu_CRD.md'), crd('* F1: opens and closes', '* 2026-12-07: Used a portal.'));
+  assert.equal(current(), false);
+});

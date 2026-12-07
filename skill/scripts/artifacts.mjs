@@ -2,6 +2,14 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
+// A CRD's approved contract is sections 1 (Requirements) and 2 (Design specifications). Section 3 (implementation decisions and
+// deviations), section 4 and the front matter status change during the build and must not invalidate the approval.
+export function crdContract(text) {
+  const start = text.search(/^# 1 · /m);
+  const end = text.search(/^# 3 · /m);
+  return start === -1 || end === -1 || end < start ? text : text.slice(start, end);
+}
+
 export function artifactFingerprint(change, artifacts) {
   const root = realpathSync(change);
   const hash = createHash('sha256');
@@ -19,7 +27,7 @@ export function artifactFingerprint(change, artifacts) {
       if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
         throw new Error(`Artifact ${name} must be inside its root directory`);
       }
-      const content = readFileSync(resolved);
+      const content = name === 'crd' ? Buffer.from(crdContract(readFileSync(resolved, 'utf8'))) : readFileSync(resolved);
       hash.update(JSON.stringify([name, path, content.length]));
       hash.update(content);
     }

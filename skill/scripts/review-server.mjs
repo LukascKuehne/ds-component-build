@@ -25,6 +25,8 @@ function humanCheck(state, data) {
   return {
     id: data.id, baseline, status: data.verdict, method: 'human', level: 'human', role: 'designer', by: data.by, detail: notes,
     ...(data.verdict === 'pass' ? { proof: `Designer observation in the review gallery: ${notes}` } : {}),
+    // The designer's visual review is the evidence for scenarios approved at the human level (for example a [review] statement).
+    ...(data.verdict === 'pass' && baseline === 'visual-review' && state.humanScenarios?.length ? { scenarios: state.humanScenarios } : {}),
     ...(baseline === 'zoom' && data.verdict === 'pass'
       ? { browserZoom: data.browserZoom, browser: data.browser, zoomMethod: data.zoomMethod } : {}),
   };

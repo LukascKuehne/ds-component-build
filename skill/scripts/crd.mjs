@@ -110,7 +110,7 @@ export function specifyPayload(crd, crdPath) {
 }
 
 // Test names cite the statement ID they verify, e.g. test('F6 applies only on Apply').
-export function testCoverage(crd, directory) {
+export function testCoverage(crd, directories) {
   const names = [];
   const visit = (path) => {
     for (const entry of readdirSync(path)) {
@@ -123,7 +123,7 @@ export function testCoverage(crd, directory) {
       }
     }
   };
-  if (existsSync(directory)) visit(directory);
+  for (const directory of [directories].flat()) if (existsSync(directory)) visit(directory);
   const cited = (id) => names.some((name) => new RegExp(`(^|[^A-Za-z0-9])${id}(?![0-9])`).test(name));
   const testable = crd.statements.filter((statement) => !statement.review);
   return {
@@ -182,7 +182,7 @@ function main(argv) {
     console.log(`Usage:
   crd.mjs gate <crd> [--design-review-held]       Is the CRD ready for dev? Exits 1 with the blockers when not.
   crd.mjs extract <crd> [--root <dir>]            Print the requirements, scenarios and levels for the journey's specify action.
-  crd.mjs tests <crd> [--dir <dir>]               Which statement IDs are cited by a test name? (default dir: components)
+  crd.mjs tests <crd> [--dir <dir>]...            Which statement IDs are cited by a test name? Repeat --dir for unit and browser tests (default: components)
   crd.mjs write-back <crd> [--status-implementation <value>] [--decision <text>] [--deviation <text>]`);
     process.exitCode = 1;
     return;
@@ -198,7 +198,8 @@ function main(argv) {
     const root = resolve(option(rest, '--root') ?? process.cwd());
     console.log(JSON.stringify(specifyPayload(crd, relative(root, path)), null, 2));
   } else if (command === 'tests') {
-    const result = testCoverage(crd, resolve(option(rest, '--dir') ?? 'components'));
+    const directories = rest.flatMap((arg, index) => (arg === '--dir' && rest[index + 1] ? [resolve(rest[index + 1])] : []));
+    const result = testCoverage(crd, directories.length ? directories : [resolve('components')]);
     console.log(JSON.stringify(result, null, 2));
     process.exitCode = result.missing.length ? 1 : 0;
   } else {

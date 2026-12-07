@@ -40,7 +40,7 @@ For `init` (no CRD yet, or a project that needs its toolchain), use [project ini
 1. Run `crd.mjs extract docs/crd/{Name}_CRD.md --root .`. It prints the `artifacts`, `requirements` and `scenarioLevels` for `journey.mjs specify`, one scenario per statement, grouped by concern. Add `artifactRoot: "../.."`. Default levels: `[review]` statements are `human`, states, behaviour and accessibility are `browser`, the rest `unit`. Raise or change a level only with a reason; focus, positioning, layout, overflow and animation are never `unit`.
 2. Register the variants the designer will review from the CRD's Properties in Figma table (see [designer review](reference/designer-review.md)): stable IDs, interactive story IDs, dedicated Figma links, and for each a `task`, `steps` and the CRD IDs it demonstrates.
 3. Draft a test for every non-`[review]` statement before building: the test name starts with the statement ID (`F6 applies changes only on Apply`) and states its assertion; skip it until implemented. A statement that cannot become a concrete assertion is an open question for the designer, not a test to fake.
-4. Present the specification and test drafts in plain language and ask the designer to approve (`approve-spec`). After approval, editing the CRD invalidates it; confirm wording-only fixes with `approve-clarification`.
+4. Present the specification and test drafts in plain language and ask the designer to approve (`approve-spec`). The approval covers the CRD's sections 1 and 2. Editing either invalidates it (confirm wording-only fixes with `approve-clarification`); section 3 notes, `status.implementation` and `last_updated` do not.
 
 ## 3. Build and check
 

@@ -209,7 +209,7 @@
   background: var(--review-surface); color: var(--review-muted); font-size: 14px; }
 .review-figma-frame.is-loaded::before { content: none; }
 .journey-review .review-steps button { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.review-step-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-step-title { min-width: 0; justify-self: stretch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .journey-review .review-position { display: none; font-size: 13px; color: var(--review-muted); }
 @media (max-width: 880px) { .journey-review .review-position { display: block; } }
 .review-evidence-wrap { overflow-x: auto; max-width: 100%; }

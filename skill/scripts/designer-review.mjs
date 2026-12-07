@@ -119,6 +119,7 @@ export function reviewStatus(state, change) {
     invalidation: state.designerReview?.invalidated ? state.designerReview.invalidation ?? null : null,
     humanChecks: humanCheckResults(state),
     candidatePaths: Object.keys(state.candidate?.inputs ?? {}),
+    humanScenarios: Object.entries(state.specification?.scenarioLevels ?? {}).filter(([, level]) => level === 'human').map(([id]) => id),
     gaps,
   };
 }
