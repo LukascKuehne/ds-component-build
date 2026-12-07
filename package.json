@@ -12,6 +12,14 @@
   ],
   "license": "MIT",
   "author": "LukascKuehne",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LukascKuehne/ds-component-build.git"
+  },
+  "homepage": "https://github.com/LukascKuehne/ds-component-build#readme",
+  "bugs": {
+    "url": "https://github.com/LukascKuehne/ds-component-build/issues"
+  },
   "type": "module",
   "bin": {
     "ds-component-build": "bin/ds-component-build.mjs"
