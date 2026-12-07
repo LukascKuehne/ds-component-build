@@ -90,3 +90,9 @@ test('the command line drafts a file, refuses to overwrite it and checks it', (t
   assert.equal(check.status, 1);
   assert.match(check.stdout, /No examples/);
 });
+
+test('related components ignore a "None" children list', async () => {
+  const { relatedOf } = await import('../scripts/llm.mjs');
+  assert.deepEqual(relatedOf('**Children:**\n\nNone.\n\n**Used in:**'), []);
+  assert.deepEqual(relatedOf('**Children:** Button and Checkbox in the component library.'), ['Button', 'Checkbox']);
+});

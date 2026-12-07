@@ -51,9 +51,9 @@ function accessibilityOf(crd) {
   return crd.statements.filter((statement) => statement.concern === 'A').map((statement) => noIds(statement.text.replace(/\[review\]\s*/, '').trim()));
 }
 
-function relatedOf(section1) {
+export function relatedOf(section1) {
   const children = /\*\*Children:\*\*\s*([^\n]+(?:\n(?!\*\*|##|\n)[^\n]+)*)/.exec(section1)?.[1] ?? '';
-  const names = children.replace(/\([^)]*\)/g, '').split(/,|\band\b|;/).map((part) => part.replace(/\bin the component library\b.*$/i, '').replace(/[.*]/g, '').trim()).filter((part) => /^[A-Z][A-Za-z0-9 ]*$/.test(part));
+  const names = children.replace(/\([^)]*\)/g, '').split(/,|\band\b|;/).map((part) => part.replace(/\bin the component library\b.*$/i, '').replace(/[.*]/g, '').trim()).filter((part) => /^[A-Z][A-Za-z0-9 ]*$/.test(part) && !/^(none|n\/a|nothing)$/i.test(part));
   return [...new Set(names.map((name) => name.replace(/\s+/g, '')))];
 }
 
