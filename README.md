@@ -55,18 +55,17 @@ The starter kit says "No tracker" and skips `ds-ready-for-dev`. The repository's
 
 ## Install
 
-From the repository root:
+Until this repository is published to npm, clone it beside the repository where you want to use it. From the target repository root, run:
 
 ```sh
-npx ds-component-build install
-npx ds-component-build doctor
+node ../ds-component-build/bin/ds-component-build.mjs install
 ```
 
-Then start Claude Code and say **"Set up the workflow kit."**
+Adjust the relative path if you cloned this repository elsewhere. After reconciling the target repository's existing instructions and Storybook config, run `doctor`. Then start Claude Code in the target repository and follow its setup procedure.
 
 `install` puts the eight skills in `.claude/skills/` (change with `--skills-dir`) and the review gallery in `.storybook/review/`. It scaffolds the kit's documents (`.claude/CLAUDE.kit.md`, `.claude/design-system.config.md`, `docs/`, `CLAUDE.md`) **only where missing**: your own documents are never overwritten, not even with `--force`. `--force` updates changed skills and gallery files. A repository without Storybook gets the skills and documents, and a note that the gallery was skipped.
 
-Register the review plugin in `.storybook/main.ts` (`ds-component-build snippet` prints the lines):
+The installer does not edit `.storybook/main.ts`. Merge the printed snippet into the existing config, keeping its aliases and story globs:
 
 ```ts
 import { reviewPlugin } from '../.claude/skills/ds-component-build/scripts/review-server.mjs';
@@ -77,6 +76,40 @@ viteFinal: async (config) => {
   return config;
 },
 ```
+
+## Try it on a clean Prism checkout
+
+Use a separate Prism clone for this trial. Do not install into the team checkout.
+
+Prism uses Node 24 and pins pnpm 10.33.4 in `package.json`. From the clean Prism clone, select the Node version in `.nvmrc`, then install its dependencies:
+
+```sh
+pnpm install
+```
+
+Clone this repository beside the Prism folder, then run the installer from Prism's root. For example, if the folders are named `prism-clean` and `ds-component-build`:
+
+```sh
+git clone https://github.com/LukascKuehne/ds-component-build.git ds-component-build
+cd prism-clean
+node ../ds-component-build/bin/ds-component-build.mjs install
+```
+
+Review the files the installer adds. It leaves existing files alone, so merge the kit import and the "Workflow kit additions" from [kit-additions.md](skill/reference/kit-additions.md) into `CLAUDE.md` if that file already exists. Check `.claude/design-system.config.md` and confirm its Prism-specific values. The current Prism config uses `shared-components/react/` for `component_code_dir`, `@metro-markets/ui` for `package_components`, `@metro-markets/design-tokens` for `package_tokens`, `@metro-markets/icons` for `package_icons`, `@metro-markets/design-tokens/css` for `token_css`, and `docs/crd/` for `crd_dir`. Confirm these paths and packages against the clone you are using. Fill the Figma section from the team's existing library. Do not copy starter-kit values over Prism's values.
+
+Prism's clean checkout does not include `COMPONENTS.md`. During the `ds-component-build` § 0 initialization, the skill can inspect Prism's code and propose component rules. Review the proposal before adding the file.
+
+The bundled `ds-setup` interview assumes a repository made from the starter template and asks for a duplicate of its starter Figma file. Prism already has its own design system, so do not run that interview unchanged. For this trial, use Prism's existing Figma library and record its actual details in the config. Do not claim Jira is connected unless the team has configured and tested it.
+
+Prism's `.storybook/main.ts` already registers a review plugin from `.agents/skills/component-journey/`. That plugin and this package's plugin both handle `/__component-journey`, so do not register both. To try this package's gallery, replace the existing review-plugin import and call with the snippet printed by `node ../ds-component-build/bin/ds-component-build.mjs snippet`. Keep Prism's other Storybook settings. This switches the review server in the test clone.
+
+After merging the config and `CLAUDE.md` changes, run the doctor command from Prism's root:
+
+```sh
+node ../ds-component-build/bin/ds-component-build.mjs doctor
+```
+
+Resolve each reported issue before starting the workflow. Then start the component gallery with `pnpm storybook:dev`. Running the full Prism app is a separate setup; follow Prism's README for `.env.local`, Docker, and database migrations.
 
 ## Tickets (Jira)
 
