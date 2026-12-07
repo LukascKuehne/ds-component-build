@@ -144,3 +144,18 @@ test('variants are proposed from the Properties table; layouts chosen in code ar
   assert.match(variants[0].reference, /node-id=33005-4017/);
   assert.deepEqual(variants.filter((variant) => variant.checkFrame).map((variant) => variant.id), ['popover', 'bottom-sheet']);
 });
+
+test('variants skip Figma-only axes and find a state axis named after its part', () => {
+  const table = `| Property | Type | Default | Options | Description |
+|---|---|---|---|---|
+| Steps | Variant | 2 | 2, 3, 4 | Figma-only: shows each length. |
+| Size | Variant | default | default, small | |
+| State (step) | Variant | completed | completed, current, upcoming | Set per step. |
+| Position (step) | Variant | start | start, middle, end | Figma-only — don't build. |
+| Sub Label (step) | Text | Sub label | | |
+`;
+  const crd = source.replace(/## Properties in Figma\n[\s\S]*?(?=\n## )/, `## Properties in Figma\n\n${table}`);
+  const variants = proposeVariants(parseCrd(crd));
+  assert.deepEqual(variants.map((variant) => variant.id), ['default', 'small', 'states', 'content']);
+  assert.match(variants.find((variant) => variant.id === 'states').from, /^State \(step\): completed, current, upcoming$/);
+});

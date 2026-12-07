@@ -221,9 +221,11 @@ export function proposeVariants(crd, { storyPrefix } = {}) {
   const story = (id) => (storyPrefix ? `${storyPrefix}--${id}` : null);
   const variants = [];
   const reference = crd.frontMatter.figma || null;
-  const isState = (prop) => /^state$/i.test(prop.property);
+  const isState = (prop) => /^state\b/i.test(prop.property);
+  // Figma-only axes (the kit's "Figma-only — don't build") have nothing to review in code.
+  const figmaOnly = (prop) => /figma-only/i.test(prop.description);
   const inCode = (prop) => /\bin code\b|breakpoint/i.test(prop.description);
-  const axes = props.filter((prop) => /variant/i.test(prop.type) && prop.values.length > 1);
+  const axes = props.filter((prop) => /variant/i.test(prop.type) && prop.values.length > 1 && !figmaOnly(prop));
   for (const axis of axes.filter((prop) => !isState(prop) && !inCode(prop))) {
     for (const value of axis.values) variants.push({ id: kebab(value), title: `${name}: ${axis.property} ${value}`, storyId: story(kebab(value)), reference, from: `${axis.property} = ${value}` });
   }
