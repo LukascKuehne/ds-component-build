@@ -31,7 +31,7 @@ If the gate blocks, stop and report the blockers. Do not guess, build around the
 
 Start the journey: `journey.mjs start` with the CRD's `figma` link and a one-line need, and record roles. Read the linked frame through Figma MCP and summarize states, properties, tokens and responsive behaviour. If Figma and the CRD disagree on a fact, flag it; do not pick one. Precedence is Figma for visuals, then the CRD for behaviour, accessibility and rules, then the project's code conventions, then the built API.
 
-Check the component folder and the Storybook for an existing or overlapping component: reuse or extend rather than duplicate. Take token and icon packages from config § Sources. Icons come from the design-system icon package; use [icon handover](reference/icons.md) to inventory each UI icon, or record verified absence. A missing icon stops the build until the designer adds it.
+Check the component folder and the Storybook for an existing or overlapping component: reuse or extend rather than duplicate. Find how this project builds components with [component conventions](reference/component-conventions.md): read `COMPONENTS.md` if it exists and three or four representative components, and record the examples you will follow in the journey record. If conventions are missing or stale, offer `init`. Take token and icon packages from config § Sources. Icons come from the design-system icon package; use [icon handover](reference/icons.md) to inventory each UI icon, or record verified absence. A missing icon stops the build until the designer adds it.
 
 For `init` (no CRD yet, or a project that needs its toolchain), use [project initialization](reference/init.md). Never run it silently.
 
@@ -44,7 +44,7 @@ For `init` (no CRD yet, or a project that needs its toolchain), use [project ini
 
 ## 3. Build and check
 
-Verify approval still applies. Build in the component folder using the conventions already in use: existing components, stories and tests come first. Bind **alias** tokens from the token package, never `core`; spacing, radius, type and colour all come from tokens, never raw numbers. Icons come from the icon package. Meet the accessibility standard in config and the CRD's A statements.
+Verify approval still applies. Build in the component folder following the conventions and examples recorded at handover: existing components, stories and tests come first. Bind **alias** tokens from the token package, never `core`; spacing, radius, type and colour all come from tokens, never raw numbers. Icons come from the icon package. Meet the accessibility standard in config and the CRD's A statements.
 
 Do a **dev review** first: is every statement buildable and testable, and does anything conflict with existing code or the API? Report conflicts to the designer, not into the code. Record choices as `crd.mjs write-back <crd> --decision "..."` (research, patterns, precedents, one line plus why) and anything done differently from the design or the CRD as `--deviation "..."`. Deviations are flagged to the designer, never buried. Set `--status-implementation in_progress` when work starts.
 
