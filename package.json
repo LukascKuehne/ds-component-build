@@ -1,0 +1,41 @@
+{
+  "name": "ds-component-build",
+  "version": "0.1.0",
+  "description": "A Claude Code skill and Storybook review gallery that build a design-system component from its CRD, with the designer in the loop.",
+  "keywords": [
+    "claude-code",
+    "agent-skill",
+    "crd",
+    "storybook",
+    "design-system",
+    "figma"
+  ],
+  "license": "MIT",
+  "author": "LukascKuehne",
+  "type": "module",
+  "bin": {
+    "ds-component-build": "bin/ds-component-build.mjs"
+  },
+  "files": [
+    "bin",
+    "skill",
+    "gallery",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test skill/test/*.node.mjs test/*.node.mjs",
+    "pack:check": "npm pack --dry-run"
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.40"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    }
+  }
+}
